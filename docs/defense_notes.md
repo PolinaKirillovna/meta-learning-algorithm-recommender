@@ -38,11 +38,37 @@ the tree is literally fitted on identical data. Verified by property-based tests
 - Balanced accuracy: (1/K) Σ recall_k.
 - Regret on dataset d: r_d = max_a s(d,a) − s(d, â(d)); report mean over datasets.
 
+## The real numbers (full run, 362 datasets)
+
+- Portfolio means (balanced accuracy): HistGradientBoosting 0.703, RandomForest 0.702,
+  SVM-RBF 0.661, kNN 0.651, GaussianNB 0.651, LogisticRegression 0.649.
+- Meta-classes: hgb 122, rf 72, gnb 66, logreg 42, svm 32, knn 28 (largest = 34%).
+- Meta-learner (RF, own features): accuracy 0.425 ± 0.041, regret 0.0215 ± 0.0039;
+  majority baseline 0.337 / 0.0270; single-best 0.326 / 0.0278. Both baselines beaten.
+- Own 61 features ≈ PyMFE 111 features on regret (0.0215) at ~8× faster extraction
+  (0.16 s vs 1.36 s median per dataset).
+- Cleaner stats — own: 0 inf, 1,344 NaN, 4+1 features dropped, 265 cells clipped;
+  PyMFE: 9 inf, 1,693 NaN, 3+2 features dropped, 551 cells clipped.
+
 ## Likely questions
 
 **Q: Why can one algorithm dominate the meta-classes?** Tree ensembles win on most
-tabular data. If the distribution is too skewed the assignment allows changing the
-portfolio globally; we document the class distribution and act if needed.
+tabular data — and gradient boosting does lead here with 122/362 wins (34%). That is
+far from degenerate (the majority baseline only reaches regret 0.0270), so the
+assignment's contingency (changing the portfolio globally) was not needed.
+
+**Q: Why is meta-accuracy only ~0.43?** Six-way winner prediction with frequent CV
+near-ties is intrinsically noisy — the projections show winners interleaved in
+meta-feature space. Regret is the operative metric, and there the meta-learner
+recovers ~20% of the baseline-to-oracle gap.
+
+**Q: Why is the kNN meta-learner worse than the majority baseline?** Euclidean
+distance over 56 heterogeneous, differently-scaled meta-features is a poor task
+similarity; the forest's split-based geometry handles it, raw distances do not.
+
+**Q: How are ties in the meta-class broken?** Exact score ties take the
+alphabetically first algorithm — deterministic and documented; any other fixed rule
+would change class counts slightly but not the regret comparison.
 
 **Q: Why frequency encoding and not one-hot?** One-hot changes the column count under
 relabeling and explodes dimensionality; frequency encoding is a single relabel-invariant
