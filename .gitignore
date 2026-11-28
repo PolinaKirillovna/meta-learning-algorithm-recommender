@@ -1,0 +1,32 @@
+# Data and large artifacts are never committed.
+data/raw/
+data/interim/
+results/*.parquet
+results/*.joblib
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.eggs/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+results/smoke/
+reports/figures/smoke/
+data/manifest_smoke.csv
+data/interim_smoke/
