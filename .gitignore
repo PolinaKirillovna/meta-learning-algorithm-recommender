@@ -30,3 +30,6 @@ results/smoke/
 reports/figures/smoke/
 data/manifest_smoke.csv
 data/interim_smoke/
+
+# Project-rules file lives in ~/.claude/CLAUDE.md, not in the repo.
+CLAUDE.md
