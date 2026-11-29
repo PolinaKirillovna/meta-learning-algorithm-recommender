@@ -27,10 +27,14 @@ anchor the comparison; the meta-learner must beat both on regret to be useful.
 Statistical aggregates (min/max/mean/std over columns) are order-free by construction;
 entropy and counts ignore category labels. The tricky part is model-based features:
 sklearn's tree breaks ties by column position and mutual information adds seeded noise.
-Solution — canonical encoding before any model: frequency-encode categoricals
-(relabeling cannot change frequencies), then sort columns by content statistics and rows
-lexicographically. Any permutation of the input maps to the same canonical matrix, so
-the tree is literally fitted on identical data. Verified by property-based tests.
+Solution — *dataset stabilization* (lecture 8): canonical encoding before any model.
+Frequency-encode categoricals (relabeling cannot change frequencies), then sort columns
+by content-derived keys and rows lexicographically — every member of the "same data,
+different order/labels" equivalence class maps to one canonical representative, so the
+tree is literally fitted on identical data. Verified by property-based tests AND an
+empirical audit on real datasets; the audit caught (and we fixed) a real pitfall:
+float summation noise ordering columns whose means tie at ~1e-17 on `fri_c*` — sort
+keys are now rounded with an exact sorted-value tiebreaker.
 
 ## Key formulas
 
@@ -38,15 +42,21 @@ the tree is literally fitted on identical data. Verified by property-based tests
 - Balanced accuracy: (1/K) Σ recall_k.
 - Regret on dataset d: r_d = max_a s(d,a) − s(d, â(d)); report mean over datasets.
 
-## The real numbers (full run, 362 datasets)
+## The real numbers (full run, 362 datasets, 204 families)
 
 - Portfolio means (balanced accuracy): HistGradientBoosting 0.703, RandomForest 0.702,
   SVM-RBF 0.661, kNN 0.651, GaussianNB 0.651, LogisticRegression 0.649.
 - Meta-classes: hgb 122, rf 72, gnb 66, logreg 42, svm 32, knn 28 (largest = 34%).
-- Meta-learner (RF, own features): accuracy 0.425 ± 0.041, regret 0.0215 ± 0.0039;
-  majority baseline 0.337 / 0.0270; single-best 0.326 / 0.0278. Both baselines beaten.
-- Own 61 features ≈ PyMFE 111 features on regret (0.0215) at ~8× faster extraction
-  (0.16 s vs 1.36 s median per dataset).
+- **Headline (grouped by family, leakage-free)**: RF meta-learner accuracy
+  0.330 ± 0.067, regret 0.0260 ± 0.0054; both baselines 0.331 / 0.0272. Best regret,
+  but NOT significant (paired one-sided Wilcoxon p = 0.10) — do not claim a win.
+- Ungrouped (secondary, leaky): RF 0.433 / 0.0201 — the 0.33→0.43 gap is the price of
+  near-duplicate leakage (62 Friedman variants in one family).
+- Own 61 features vs PyMFE 111 (grouped, RF): 0.330/0.0260 vs 0.309/0.0269 at ~7×
+  faster extraction (0.12 s vs 0.87 s median per dataset).
+- Invariance audit: own 61/61 and stabilized PyMFE 111/111 features invariant on both
+  audited datasets; raw-order PyMFE breaks (landmarking 0/28, model-based 4/48
+  invariant trials).
 - Cleaner stats — own: 0 inf, 1,344 NaN, 4+1 features dropped, 265 cells clipped;
   PyMFE: 9 inf, 1,693 NaN, 3+2 features dropped, 551 cells clipped.
 
@@ -57,10 +67,16 @@ tabular data — and gradient boosting does lead here with 122/362 wins (34%). T
 far from degenerate (the majority baseline only reaches regret 0.0270), so the
 assignment's contingency (changing the portfolio globally) was not needed.
 
-**Q: Why is meta-accuracy only ~0.43?** Six-way winner prediction with frequent CV
-near-ties is intrinsically noisy — the projections show winners interleaved in
-meta-feature space. Regret is the operative metric, and there the meta-learner
-recovers ~20% of the baseline-to-oracle gap.
+**Q: Why is meta-accuracy only ~0.33 (0.43 with leakage)?** Six-way winner prediction
+with frequent CV near-ties is intrinsically noisy — the projections show winners
+interleaved in meta-feature space. Regret is the operative metric; under the grouped
+protocol the meta-learner has the best regret but the edge is within noise (p = 0.10).
+Say "parity with strong baselines on novel data", not "beats the baselines".
+
+**Q: Why grouped CV by family?** 62 `fri_c*` variants are near-copies; with plain CV
+they sit on both sides of the split and the meta-learner recognises siblings instead
+of generalising. `StratifiedGroupKFold` with 204 families removes exactly that leak;
+the paired Wilcoxon runs on the shared folds.
 
 **Q: Why is the kNN meta-learner worse than the majority baseline?** Euclidean
 distance over 56 heterogeneous, differently-scaled meta-features is a poor task

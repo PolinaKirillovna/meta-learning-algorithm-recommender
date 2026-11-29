@@ -64,3 +64,39 @@ Decisions taken without user input (user away), with alternatives and reasons.
   median imputation, 1%/99% clipping, drop near-constant) applied to BOTH extractors.
 - **Why**: PyMFE is known to emit inf/NaN/outliers (instructor checks this); using the
   same cleaner for the own extractor keeps the comparison fair.
+
+## 2026-11-28 — Dataset families and the grouped (leakage-free) headline protocol
+- **Decision**: every dataset gets a `family` id (normalized base name: all `fri_c*` →
+  `friedman`, versions of one dataset → one family; 204 families over 362 datasets,
+  largest = friedman with 62). The headline meta-level protocol is repeated
+  `StratifiedGroupKFold` with families as groups; the plain stratified protocol is
+  kept as a secondary, knowingly optimistic reference. A paired one-sided Wilcoxon
+  over shared folds tests every meta-learner against both baselines.
+- **Alternatives**: deduplicate the archive (loses data), or keep ungrouped CV only.
+- **Why**: near-duplicate datasets in train and test folds leak: the meta-learner
+  recognises siblings instead of generalising. Grouping reports the honest number
+  without discarding datasets.
+
+## 2026-11-28 — Original OpenML names in the manifest
+- **Decision**: `openml_name` is read from each ARFF `@relation` header (the archive's
+  file names strip punctuation); the sanitized archive name stays as `name`.
+- **Why**: the review requires the original names when the archive provides them.
+
+## 2026-11-28 — PyMFE invariance audited empirically, non-invariance reported
+- **Decision**: `invariance-audit` CLI runs own, stabilized-PyMFE and raw-order PyMFE
+  extractors over 20 random row/column permutations and category relabelings of two
+  archive datasets, and writes per-feature verdicts (`results/invariance_audit.csv`).
+- **Why**: the assignment's invariance check must cover PyMFE too, and the honest
+  result (raw PyMFE landmarking/model-based features are order-sensitive; stabilization
+  fixes most groups) belongs in the report, not hidden.
+
+## 2026-11-29 — Canonical column order made robust to float summation noise
+- **Decision**: the audit caught 17 own tree/MI features drifting on the `fri_c*`
+  family: standardized columns have means tied up to ~1e-17, and float summation noise
+  (which depends on the incoming row order) decided their canonical order. Column sort
+  keys are now rounded to the shared 1e-12 precision and ties fall through to the exact,
+  row-order-independent sorted-value tuple; all pipeline artifacts were regenerated.
+- **Alternatives**: leave the drift documented as a limitation (rejected — the
+  stabilization claim is central to step 3), or hash column contents (opaque).
+- **Why**: makes "stabilization guarantees invariance" actually true on real data;
+  the audit now passes for the own extractor on both audited datasets.
