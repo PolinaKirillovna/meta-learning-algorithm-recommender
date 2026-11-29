@@ -67,7 +67,7 @@ def test_single_best_and_regret_math() -> None:
     )
     meta_dataset = MetaDatasetBuilder(MetaDatasetCleaner()).build(meta_features, tidy)
     config = MetaConfig(learners=("majority", "single_best"), cv_folds=4, cv_repeats=1)
-    results = MetaEvaluator(config).evaluate(meta_dataset)
-    single_best = results.set_index("learner").loc["single_best"]
+    results = MetaEvaluator(config).evaluate(meta_dataset, grouped=False)
+    single_best = results.table.set_index("learner").loc["single_best"]
     assert single_best["regret_mean"] < 1e-12
     assert single_best["accuracy_mean"] == 1.0

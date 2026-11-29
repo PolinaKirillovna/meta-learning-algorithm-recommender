@@ -11,37 +11,13 @@ import pandas as pd
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from meta_recommender.datasets.dataset import Dataset
 from meta_recommender.metafeatures.extractor import default_extractor
+from meta_recommender.metafeatures.invariance import permute_dataset as permute
 from tests.conftest import make_dataset
 
 EXTRACTOR = default_extractor(include_landmarkers=True)
 RTOL = 1e-7
 ATOL = 1e-9
-
-CATEGORY_RELABEL = {"red": "crimson", "green": "emerald", "blue": "azure"}
-
-
-def permute(dataset: Dataset, seed: int, relabel: bool) -> Dataset:
-    """Random row and column permutation, optional category relabeling."""
-    rng = np.random.default_rng(seed)
-    row_order = rng.permutation(len(dataset.X))
-    column_order = rng.permutation(dataset.X.shape[1])
-    X = dataset.X.iloc[row_order, column_order].reset_index(drop=True)
-    if relabel:
-        categorical_columns = dataset.X.columns[dataset.categorical_mask]
-        for column in categorical_columns:
-            if column in X.columns:
-                X[column] = X[column].map(CATEGORY_RELABEL).fillna(X[column])
-    return Dataset(
-        dataset_id=dataset.dataset_id,
-        name=dataset.name,
-        X=X,
-        y=dataset.y[row_order],
-        categorical_mask=dataset.categorical_mask[column_order],
-        source=dataset.source,
-        missing_ratio=dataset.missing_ratio,
-    )
 
 
 def assert_vectors_match(left: pd.Series, right: pd.Series) -> None:

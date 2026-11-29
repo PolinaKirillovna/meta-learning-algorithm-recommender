@@ -73,20 +73,32 @@ def canonicalize(dataset: Dataset) -> CanonicalData:
 
 
 def canonical_column_order(matrix: FloatArray, discrete_mask: BoolArray) -> list[int]:
-    """Order columns by content statistics, not by their incoming position."""
+    """Order columns by content-derived keys, not by their incoming position.
+
+    Summary statistics alone are not a safe sort key: computing a mean over a
+    permuted row order perturbs the last float bits, and columns whose true
+    statistics are tied (e.g. standardized synthetic features) would be ordered
+    by that noise. The keys are therefore rounded, and ties fall through to the
+    sorted value tuple, which is exact and row-order-independent. Columns with
+    identical value multisets remain interchangeable; the empirical
+    `invariance-audit` CLI checks that this residual symmetry does not move any
+    meta-feature on real datasets.
+    """
     keys = []
     for column_index in range(matrix.shape[1]):
         column = matrix[:, column_index]
-        keys.append(
-            (
-                bool(discrete_mask[column_index]),
-                float(np.mean(column)),
-                float(np.std(column)),
-                float(np.min(column)) if len(column) else 0.0,
-                float(np.max(column)) if len(column) else 0.0,
-                float(np.median(column)) if len(column) else 0.0,
+        if len(column):
+            stats = (
+                round(float(np.mean(column)), ROUNDING_DECIMALS),
+                round(float(np.std(column)), ROUNDING_DECIMALS),
+                float(np.min(column)),
+                float(np.max(column)),
+                round(float(np.median(column)), ROUNDING_DECIMALS),
             )
-        )
+        else:
+            stats = (0.0, 0.0, 0.0, 0.0, 0.0)
+        sorted_values = tuple(np.sort(column).tolist())
+        keys.append((bool(discrete_mask[column_index]), stats, sorted_values))
     return sorted(range(matrix.shape[1]), key=lambda index: keys[index])
 
 
