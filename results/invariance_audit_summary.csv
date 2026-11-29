@@ -1,0 +1,13 @@
+extractor,group,invariant,total
+own,model-based,2,2
+own,own,120,120
+pymfe_raw,general,24,24
+pymfe_raw,info-theory,14,26
+pymfe_raw,landmarking,0,28
+pymfe_raw,model-based,4,48
+pymfe_raw,statistical,72,96
+pymfe_stabilized,general,24,24
+pymfe_stabilized,info-theory,26,26
+pymfe_stabilized,landmarking,28,28
+pymfe_stabilized,model-based,48,48
+pymfe_stabilized,statistical,96,96
