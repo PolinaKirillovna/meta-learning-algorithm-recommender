@@ -28,6 +28,7 @@ class MetaDataset:
     y: pd.Series
     scores: pd.DataFrame
     cleaning_report: CleaningReport
+    families: pd.Series | None = None
 
     @property
     def class_distribution(self) -> pd.Series:
@@ -42,12 +43,19 @@ class MetaDatasetBuilder:
         """Inject the shared inf/NaN/outlier cleaner."""
         self.cleaner = cleaner
 
-    def build(self, meta_features: pd.DataFrame, tidy_scores: pd.DataFrame) -> MetaDataset:
+    def build(
+        self,
+        meta_features: pd.DataFrame,
+        tidy_scores: pd.DataFrame,
+        families: pd.Series | None = None,
+    ) -> MetaDataset:
         """Build the meta-dataset from raw extractor output and tidy scores.
 
         Args:
             meta_features: (datasets x meta-features), index = dataset_id.
             tidy_scores: columns (dataset_id, algorithm, score).
+            families: family id per dataset_id (near-duplicate groups) for
+                leakage-free grouped cross-validation.
         """
         scores = tidy_scores.pivot(index="dataset_id", columns="algorithm", values="score")
         # A dataset is usable at the meta level when every algorithm has a score
@@ -60,10 +68,16 @@ class MetaDatasetBuilder:
         X, report = self.cleaner.clean(X_raw)
         y = scores.idxmax(axis=1)
         y.name = "best_algorithm"
+        aligned_families = families.reindex(usable) if families is not None else None
+        if aligned_families is not None and aligned_families.isna().any():
+            raise PortfolioError("Some datasets are missing a family id in the manifest")
         logger.info(
-            "Meta-dataset: %d datasets, %d meta-features, class distribution: %s",
+            "Meta-dataset: %d datasets, %d meta-features, %s families, class distribution: %s",
             len(X),
             X.shape[1],
+            aligned_families.nunique() if aligned_families is not None else "no",
             y.value_counts().to_dict(),
         )
-        return MetaDataset(X=X, y=y, scores=scores, cleaning_report=report)
+        return MetaDataset(
+            X=X, y=y, scores=scores, cleaning_report=report, families=aligned_families
+        )
