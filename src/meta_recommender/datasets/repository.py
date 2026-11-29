@@ -12,6 +12,7 @@ import pandas as pd
 from meta_recommender.arrays import LabelArray
 from meta_recommender.config import DataConfig
 from meta_recommender.datasets.dataset import Dataset, SourceKind
+from meta_recommender.datasets.families import family_of, read_relation_name
 from meta_recommender.datasets.sources import ArchiveSource, OpenMLAPISource
 
 logger = logging.getLogger(__name__)
@@ -59,10 +60,21 @@ class DatasetRepository:
         return manifest
 
     def manifest_row(self, dataset: Dataset) -> dict[str, object]:
-        """One manifest line for a dataset."""
+        """One manifest line for a dataset.
+
+        ``openml_name`` is the original OpenML name read from the ARFF
+        ``@relation`` header (the archive's own manifest strips punctuation);
+        ``family`` groups near-duplicate datasets for leakage-free evaluation.
+        """
+        openml_name = dataset.name
+        if dataset.source is SourceKind.ARCHIVE:
+            arff_path = self.config.archive_dir / "data" / f"{dataset.dataset_id}.arff"
+            openml_name = read_relation_name(arff_path) or dataset.name
         return {
             "id": dataset.dataset_id,
             "name": dataset.name,
+            "openml_name": openml_name,
+            "family": family_of(dataset.name),
             "n_rows": dataset.n_rows,
             "n_features": dataset.n_features,
             "n_classes": dataset.n_classes,
